@@ -1,0 +1,2546 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>Slidey · 复古剧场版</title>
+  <style>
+    /* =========================================================================
+       1. 全局变量与复古剧场 Art Deco 基础样式
+       ========================================================================= */
+    :root {
+      --cell-size: 40px;
+      --block-gap: 2.5px;
+      --gold-light: #FCE8B2;
+      --gold-mid: #E0B15A;
+      --gold-dark: #9B6B28;
+      --crimson-deep: #240B14;
+      --crimson-mid: #4B1322;
+      --plum-glass: rgba(35, 22, 34, 0.74);
+      --serif-font: "Georgia", "Times New Roman", "Songti SC", "STSong", "SimSun", serif;
+      --ui-font: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Heiti SC", sans-serif;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100dvh;
+      overflow: hidden;
+      overscroll-behavior: none;
+      touch-action: none;
+      background-color: #1A0810;
+      color: var(--gold-light);
+      font-family: var(--ui-font);
+      position: relative;
+    }
+
+    /* =========================================================================
+       2. 全屏复古剧场 / 天鹅绒帷幕背景层
+       ========================================================================= */
+    .theater-bg {
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      pointer-events: none;
+      overflow: hidden;
+      background:
+        radial-gradient(ellipse 68% 58% at 50% 48%, rgba(196, 86, 108, 0.42) 0%, rgba(112, 32, 54, 0.52) 42%, rgba(30, 10, 19, 0.96) 100%),
+        linear-gradient(180deg, #16070D 0%, #3A101E 48%, #210912 100%);
+    }
+
+    .theater-bg svg {
+      width: 100%;
+      height: 100%;
+      display: block;
+      object-fit: cover;
+    }
+
+    /* 舞台温暖散景光晕 */
+    .stage-bokeh {
+      position: fixed;
+      inset: 0;
+      z-index: 1;
+      pointer-events: none;
+      background:
+        radial-gradient(circle at 50% 42%, rgba(255, 198, 138, 0.16) 0%, transparent 45%),
+        radial-gradient(circle at 22% 72%, rgba(255, 174, 96, 0.11) 0%, transparent 32%),
+        radial-gradient(circle at 78% 72%, rgba(255, 174, 96, 0.11) 0%, transparent 32%);
+    }
+
+    /* =========================================================================
+       3. 顶部角落复古控制按钮（帮助 / 音效 / 重开）
+       ========================================================================= */
+    .top-controls {
+      position: fixed;
+      top: max(10px, env(safe-area-inset-top));
+      left: 14px;
+      right: 14px;
+      z-index: 40;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      pointer-events: none;
+    }
+
+    .top-ctrl-group {
+      display: flex;
+      gap: 10px;
+      pointer-events: auto;
+    }
+
+    .vintage-icon-btn {
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      border: 1.5px solid rgba(252, 232, 178, 0.65);
+      background: rgba(28, 10, 18, 0.65);
+      color: var(--gold-light);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      backdrop-filter: blur(4px);
+      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.45), inset 0 0 8px rgba(252, 232, 178, 0.12);
+      transition: transform 0.14s ease, border-color 0.14s ease, background 0.14s ease;
+    }
+
+    .vintage-icon-btn:hover {
+      border-color: #FFF4D2;
+      background: rgba(65, 20, 36, 0.8);
+    }
+
+    .vintage-icon-btn:active {
+      transform: scale(0.92);
+    }
+
+    .vintage-icon-btn svg {
+      width: 17px;
+      height: 17px;
+    }
+
+    /* =========================================================================
+       4. 主舞台布局（桌面三栏 / 手机竖屏自适应）
+       ========================================================================= */
+    .stage-container {
+      position: relative;
+      z-index: 10;
+      width: 100%;
+      height: 100dvh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: clamp(14px, 3vw, 36px);
+      padding: 46px 14px 16px;
+    }
+
+    /* =========================================================================
+       5. 左侧 UI：百老汇复古灯泡灯牌（等级、分数、消除数）
+       ========================================================================= */
+    .left-panel {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+      width: 210px;
+      flex-shrink: 0;
+    }
+
+    .marquee-sign {
+      position: relative;
+      width: 100%;
+      padding: 16px 14px 14px;
+      border-radius: 14px;
+      background: linear-gradient(160deg, #3A1424 0%, #1C0A15 55%, #2D1120 100%);
+      border: 2.5px solid #D9A24B;
+      box-shadow:
+        0 10px 28px rgba(0, 0, 0, 0.65),
+        inset 0 0 18px rgba(255, 194, 102, 0.16),
+        0 0 16px rgba(235, 155, 78, 0.28);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    /* 灯泡点阵边框 */
+    .marquee-sign::before {
+      content: "";
+      position: absolute;
+      inset: 4px;
+      border-radius: 10px;
+      border: 2px dotted rgba(255, 236, 186, 0.85);
+      pointer-events: none;
+      filter: drop-shadow(0 0 4px rgba(255, 206, 110, 0.9));
+    }
+
+    /* 顶部丝带标签：当前模式 / Slidey */
+    .mode-ribbon {
+      position: absolute;
+      top: -13px;
+      left: 12px;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 10px;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #273469 0%, #4B2B5C 50%, #8C2538 100%);
+      border: 1.5px solid #F6D88E;
+      box-shadow: 0 3px 8px rgba(0, 0, 0, 0.55);
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.6px;
+      color: #FFF4D4;
+      white-space: nowrap;
+    }
+
+    /* 右上角霓虹蓝 ∞ 灯泡徽章 */
+    .infinity-badge {
+      position: absolute;
+      top: -12px;
+      right: -10px;
+      width: 44px;
+      height: 26px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      filter: drop-shadow(0 0 7px rgba(114, 198, 255, 0.95));
+    }
+
+    /* 左侧金色八角星装饰 */
+    .rank-starburst {
+      position: absolute;
+      left: -18px;
+      bottom: -8px;
+      width: 44px;
+      height: 44px;
+      filter: drop-shadow(0 2px 8px rgba(255, 198, 92, 0.75));
+      pointer-events: none;
+    }
+
+    .rank-display {
+      font-family: var(--serif-font);
+      font-size: 48px;
+      font-weight: 900;
+      font-style: italic;
+      line-height: 1.05;
+      letter-spacing: 2px;
+      background: linear-gradient(180deg, #FFF7E0 0%, #F7A88D 45%, #D94E5A 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      filter: drop-shadow(0 0 1.5px #FFF4D4) drop-shadow(0 3px 8px rgba(235, 86, 98, 0.75));
+      padding: 4px 0 2px;
+      transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .rank-display.pop {
+      transform: scale(1.16);
+    }
+
+    /* 分数灯泡胶囊 */
+    .score-capsule {
+      position: relative;
+      width: 100%;
+      padding: 7px 14px;
+      border-radius: 999px;
+      background: linear-gradient(180deg, #4B1524 0%, #240912 100%);
+      border: 2px solid #E3AE56;
+      box-shadow:
+        0 6px 16px rgba(0, 0, 0, 0.55),
+        inset 0 0 12px rgba(255, 186, 96, 0.2);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .score-capsule::after {
+      content: "";
+      position: absolute;
+      inset: 3px;
+      border-radius: 999px;
+      border: 1.5px dotted rgba(255, 232, 175, 0.75);
+      pointer-events: none;
+    }
+
+    .score-num {
+      font-family: var(--serif-font);
+      font-size: 26px;
+      font-weight: 900;
+      letter-spacing: 1px;
+      color: #FCE2A6;
+      text-shadow: 0 2px 6px rgba(0, 0, 0, 0.7), 0 0 10px rgba(255, 198, 102, 0.45);
+      font-variant-numeric: tabular-nums;
+      transition: transform 0.14s ease;
+    }
+
+    .score-num.bump {
+      transform: scale(1.12);
+    }
+
+    /* 消除行数统计条 */
+    .lines-bar {
+      width: 92%;
+      padding: 5px 14px;
+      border-radius: 999px;
+      background: rgba(24, 16, 30, 0.78);
+      border: 1.5px solid rgba(182, 166, 206, 0.45);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 13px;
+      color: #E6DFEE;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
+    }
+
+    .lines-bar strong {
+      font-family: var(--serif-font);
+      font-size: 16px;
+      color: #FCE6B4;
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* =========================================================================
+       6. 中央 9×9 棋盘：烟熏紫红半透明玻璃 + 做旧银蓝冰霜边框
+       ========================================================================= */
+    .center-board-area {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      flex-shrink: 0;
+    }
+
+    .board-frame {
+      position: relative;
+      padding: 10px 10px 12px;
+      border-radius: 10px;
+      background: var(--plum-glass);
+      backdrop-filter: blur(5px);
+      box-shadow:
+        0 18px 46px rgba(0, 0, 0, 0.72),
+        inset 0 0 36px rgba(220, 120, 138, 0.14);
+    }
+
+    /* 做旧银蓝冰霜 grunge SVG 边框层 */
+    .grunge-border-svg {
+      position: absolute;
+      inset: -4px;
+      width: calc(100% + 8px);
+      height: calc(100% + 8px);
+      pointer-events: none;
+      z-index: 28;
+      overflow: visible;
+    }
+
+    .board-grid {
+      position: relative;
+      width: calc(var(--cell-size) * 9);
+      height: calc(var(--cell-size) * 9);
+      background-image:
+        linear-gradient(to right, rgba(255, 235, 220, 0.09) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(255, 235, 220, 0.09) 1px, transparent 1px);
+      background-size: var(--cell-size) var(--cell-size);
+      border-right: 1px solid rgba(255, 235, 220, 0.09);
+      border-bottom: 1px solid rgba(255, 235, 220, 0.09);
+    }
+
+    /* 顶行危险提示微光 */
+    .top-danger-zone {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: var(--cell-size);
+      background: linear-gradient(180deg, rgba(223, 88, 108, 0.18) 0%, transparent 100%);
+      pointer-events: none;
+      z-index: 1;
+    }
+
+    .blocks-layer {
+      position: absolute;
+      inset: 0;
+      z-index: 6;
+    }
+
+    .fx-layer {
+      position: absolute;
+      inset: 0;
+      z-index: 35;
+      pointer-events: none;
+      overflow: visible;
+    }
+
+    /* =========================================================================
+       7. 招牌釉面冰裂纹方块（无缝整体、细白金边框、冰裂纹叠加）
+       ========================================================================= */
+    .block {
+      position: absolute;
+      top: 0;
+      left: 0;
+      border-radius: 5px;
+      border: 1.5px solid rgba(255, 248, 238, 0.84);
+      box-shadow:
+        0 3px 7px rgba(15, 5, 12, 0.45),
+        inset 0 1.5px 0 rgba(255, 255, 255, 0.42),
+        inset 0 -2px 4px rgba(28, 10, 22, 0.24);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      cursor: grab;
+      will-change: transform, opacity;
+      transition: transform 0.11s cubic-bezier(0.32, 0, 0.67, 0);
+      z-index: 8;
+    }
+
+    .block.dragging {
+      cursor: grabbing;
+      transition: none !important;
+      z-index: 32;
+      filter: brightness(1.1);
+      box-shadow:
+        0 8px 18px rgba(0, 0, 0, 0.55),
+        0 0 12px rgba(255, 240, 200, 0.55),
+        inset 0 1.5px 0 rgba(255, 255, 255, 0.6);
+    }
+
+    .block.spawning {
+      transition: transform 0.15s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .block.clearing {
+      transition: transform 0.17s ease-in, opacity 0.17s ease-in !important;
+      opacity: 0;
+      z-index: 25;
+      filter: brightness(1.35);
+    }
+
+    /* 道具选中/悬停高亮 */
+    .block.prop-highlight {
+      z-index: 26;
+      border-color: #FFFFFF;
+      box-shadow:
+        0 0 0 2.5px #FCE8B2,
+        0 0 16px rgba(255, 232, 178, 0.95);
+      filter: brightness(1.14);
+    }
+
+    .block.move-selected {
+      z-index: 27;
+      animation: movePulse 0.8s ease-in-out infinite;
+    }
+
+    @keyframes movePulse {
+      0%, 100% { box-shadow: 0 0 0 2.5px #FFF4D4, 0 0 14px rgba(114, 210, 255, 0.9); }
+      50% { box-shadow: 0 0 0 4.5px #72D2FF, 0 0 22px rgba(255, 232, 178, 0.95); }
+    }
+
+    /* 方块内部冰裂纹 / 水波焦散 SVG 纹理 */
+    .block-crackle-svg {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      opacity: 0.72;
+    }
+
+    /* 方块中心复古道具徽章 */
+    .block-prop-emblem {
+      position: relative;
+      z-index: 3;
+      width: calc(var(--cell-size) * 0.66);
+      height: calc(var(--cell-size) * 0.66);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      pointer-events: none;
+      filter: drop-shadow(0 1px 4px rgba(0, 0, 0, 0.65));
+    }
+
+    .block-prop-emblem svg {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    /* 整行消除高亮灯框 */
+    .row-highlight-frame {
+      position: absolute;
+      left: -2px;
+      width: calc(100% + 4px);
+      height: var(--cell-size);
+      border: 2.5px solid #FCE8B2;
+      background: rgba(252, 232, 178, 0.16);
+      border-radius: 6px;
+      box-shadow: 0 0 16px rgba(252, 210, 120, 0.75), inset 0 0 12px rgba(252, 232, 178, 0.25);
+      pointer-events: none;
+      z-index: 25;
+      display: none;
+    }
+
+    /* 单块消除瞄准准星 */
+    .single-reticle {
+      position: absolute;
+      pointer-events: none;
+      z-index: 29;
+      display: none;
+      border: 2px solid #FFF2C8;
+      border-radius: 6px;
+      box-shadow: 0 0 14px rgba(255, 110, 110, 0.85);
+    }
+
+    /* 单块移动幽灵落点预览 */
+    .move-ghost {
+      position: absolute;
+      top: 0;
+      left: 0;
+      border: 2px dashed #FCE8B2;
+      background: rgba(252, 232, 178, 0.18);
+      border-radius: 5px;
+      box-shadow: 0 0 12px rgba(252, 232, 178, 0.5);
+      pointer-events: none;
+      z-index: 20;
+      display: none;
+    }
+
+    /* 底部金色虚点分割线 + 下一波预告条 */
+    .preview-divider {
+      width: calc(var(--cell-size) * 9);
+      height: 8px;
+      margin-top: 6px;
+      background-image: radial-gradient(circle, rgba(252, 232, 178, 0.75) 1.2px, transparent 1.4px);
+      background-size: 9px 8px;
+      background-repeat: repeat-x;
+      background-position: center;
+    }
+
+    .preview-bar {
+      position: relative;
+      width: calc(var(--cell-size) * 9);
+      height: 9px;
+      margin-top: 3px;
+    }
+
+    .preview-segment {
+      position: absolute;
+      top: 0;
+      height: 7px;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 246, 230, 0.7);
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.5);
+      transition: all 0.16s ease;
+    }
+
+    /* =========================================================================
+       8. 右侧 UI：回合圆形徽章 + 4 菱形道具簇 + 倒计时丝带
+       ========================================================================= */
+    .right-panel {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      width: 190px;
+      flex-shrink: 0;
+    }
+
+    /* 顶部圆形回合徽章 */
+    .turn-medallion {
+      position: relative;
+      width: 96px;
+      height: 96px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 38% 32%, #6E2334 0%, #3A0E1B 62%, #220710 100%);
+      border: 2.5px solid #E5B25D;
+      box-shadow:
+        0 8px 22px rgba(0, 0, 0, 0.6),
+        inset 0 0 16px rgba(255, 198, 112, 0.25),
+        0 0 14px rgba(229, 178, 93, 0.3);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .turn-medallion::before {
+      content: "";
+      position: absolute;
+      inset: 5px;
+      border-radius: 50%;
+      border: 1.5px dotted rgba(255, 236, 188, 0.8);
+      pointer-events: none;
+    }
+
+    .turn-num {
+      font-family: var(--serif-font);
+      font-size: 32px;
+      font-weight: 900;
+      line-height: 1;
+      color: #FCE6B0;
+      text-shadow: 0 2px 6px rgba(0, 0, 0, 0.75);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .turn-label {
+      font-size: 11px;
+      font-weight: 600;
+      color: rgba(252, 232, 178, 0.85);
+      margin-top: 2px;
+      letter-spacing: 0.5px;
+    }
+
+    .hourglass-icon {
+      position: absolute;
+      right: -4px;
+      bottom: 4px;
+      width: 24px;
+      height: 24px;
+      filter: drop-shadow(0 2px 5px rgba(0, 0, 0, 0.7));
+    }
+
+    /* 2×2 旋转菱形道具簇（上、左、右、下紧密排列） */
+    .diamond-cluster {
+      position: relative;
+      width: 174px;
+      height: 174px;
+      flex-shrink: 0;
+    }
+
+    .diamond-slot {
+      position: absolute;
+      width: 64px;
+      height: 64px;
+      transform: rotate(45deg);
+      border-radius: 8px;
+      /* 暗红菱格绗缝网纹质感 */
+      background-color: #6B232C;
+      background-image:
+        radial-gradient(rgba(255, 198, 165, 0.26) 1.1px, transparent 1.2px),
+        linear-gradient(135deg, #8F323C 0%, #4E151F 100%);
+      background-size: 7px 7px, 100% 100%;
+      border: 2px solid #E5C287;
+      box-shadow:
+        0 6px 16px rgba(0, 0, 0, 0.62),
+        inset 0 0 10px rgba(0, 0, 0, 0.45);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: grab;
+      transition: transform 0.16s ease, box-shadow 0.16s ease, filter 0.16s ease;
+    }
+
+    .diamond-slot::before {
+      content: "";
+      position: absolute;
+      inset: 3px;
+      border-radius: 5px;
+      border: 1px solid rgba(255, 238, 200, 0.55);
+      pointer-events: none;
+    }
+
+    /* 4 个菱形位置：上、左、右、下 */
+    .diamond-slot.pos-top    { top: 6px;    left: 55px; }
+    .diamond-slot.pos-left   { top: 55px;   left: 6px;  }
+    .diamond-slot.pos-right  { top: 55px;   right: 6px; }
+    .diamond-slot.pos-bottom { bottom: 6px; left: 55px; }
+
+    /* 有库存时的银金柔光状态 */
+    .diamond-slot.has-stock {
+      background-image:
+        radial-gradient(rgba(255, 240, 210, 0.34) 1.1px, transparent 1.2px),
+        linear-gradient(135deg, #A4424E 0%, #611B27 100%);
+      border-color: #FFF2D0;
+      box-shadow:
+        0 0 16px rgba(252, 224, 165, 0.65),
+        0 6px 16px rgba(0, 0, 0, 0.6),
+        inset 0 0 14px rgba(255, 236, 195, 0.32);
+    }
+
+    .diamond-slot.empty {
+      cursor: default;
+      filter: saturate(0.75) brightness(0.72);
+    }
+
+    .diamond-slot.active-mode {
+      border-color: #72D2FF;
+      box-shadow: 0 0 20px rgba(114, 210, 255, 0.9), inset 0 0 14px rgba(114, 210, 255, 0.4);
+      transform: rotate(45deg) scale(1.07);
+    }
+
+    .diamond-slot.gain-pulse {
+      animation: diamondPulse 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    @keyframes diamondPulse {
+      0% { transform: rotate(45deg) scale(1); }
+      45% { transform: rotate(45deg) scale(1.16); box-shadow: 0 0 26px #FCE8B2; }
+      100% { transform: rotate(45deg) scale(1); }
+    }
+
+    /* 内部反向旋转 45°，让图标和文字保持水平端正 */
+    .diamond-inner {
+      transform: rotate(-45deg);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      width: 66px;
+      height: 66px;
+      pointer-events: none;
+    }
+
+    .diamond-icon {
+      width: 28px;
+      height: 28px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.65));
+    }
+
+    .diamond-icon svg {
+      width: 100%;
+      height: 100%;
+    }
+
+    .diamond-slot.empty .diamond-icon {
+      opacity: 0.45;
+    }
+
+    .diamond-count {
+      font-family: var(--serif-font);
+      font-size: 11px;
+      font-weight: 800;
+      color: #FFF4D4;
+      line-height: 1.05;
+      margin-top: 1px;
+      text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9);
+    }
+
+    .diamond-name {
+      font-size: 9.5px;
+      font-weight: 700;
+      color: #FCE8B2;
+      line-height: 1.05;
+      text-shadow: 0 1px 3px rgba(0, 0, 0, 0.95);
+      white-space: nowrap;
+    }
+
+    /* 底部倒计时丝带：X 回合后奖励 */
+    .reward-ribbon {
+      position: relative;
+      padding: 6px 18px;
+      background: linear-gradient(90deg, #1B1324 0%, #2F182C 50%, #1B1324 100%);
+      border-top: 1.5px dotted #F6D88E;
+      border-bottom: 1.5px dotted #F6D88E;
+      clip-path: polygon(8% 0%, 92% 0%, 100% 50%, 92% 100%, 8% 100%, 0% 50%);
+      font-size: 12px;
+      font-weight: 700;
+      color: #FCE8B2;
+      letter-spacing: 0.5px;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.55);
+      white-space: nowrap;
+    }
+
+    .reward-ribbon strong {
+      font-family: var(--serif-font);
+      font-size: 15px;
+      color: #FFCF70;
+    }
+
+    /* =========================================================================
+       9. 粒子特效、连击飘字、道具拖拽悬浮图标
+       ========================================================================= */
+    .combo-float {
+      position: absolute;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      font-family: var(--serif-font);
+      font-size: 24px;
+      font-weight: 900;
+      color: #FFF4CE;
+      text-shadow: 0 2px 10px rgba(217, 78, 90, 0.95), 0 0 16px rgba(255, 206, 102, 0.9);
+      pointer-events: none;
+      white-space: nowrap;
+      animation: floatUpFade 0.85s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    @keyframes floatUpFade {
+      0% { opacity: 0; transform: translate(-50%, -10%) scale(0.7); }
+      20% { opacity: 1; transform: translate(-50%, -45%) scale(1.12); }
+      100% { opacity: 0; transform: translate(-50%, -135%) scale(1); }
+    }
+
+    .shatter-particle {
+      position: absolute;
+      border-radius: 2px;
+      pointer-events: none;
+      box-shadow: 0 0 6px rgba(255, 240, 195, 0.8);
+      animation: particleBurst 0.45s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+
+    @keyframes particleBurst {
+      0% { opacity: 1; transform: translate(0, 0) scale(1) rotate(0deg); }
+      100% { opacity: 0; transform: translate(var(--dx), var(--dy)) scale(0.2) rotate(var(--rot)); }
+    }
+
+    .prop-drag-ghost {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 50px;
+      height: 50px;
+      border-radius: 10px;
+      background: radial-gradient(circle, #8F323C 0%, #3E101A 100%);
+      border: 2px solid #FCE8B2;
+      box-shadow: 0 0 18px rgba(252, 232, 178, 0.85), 0 8px 20px rgba(0, 0, 0, 0.65);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      pointer-events: none;
+      z-index: 120;
+      transform: translate(-50%, -50%);
+    }
+
+    .prop-drag-ghost svg {
+      width: 30px;
+      height: 30px;
+    }
+
+    /* =========================================================================
+       10. 复古 Art Deco 弹窗（游戏结束 & 玩法说明）
+       ========================================================================= */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(16, 5, 11, 0.72);
+      backdrop-filter: blur(5px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 200;
+      padding: 20px;
+    }
+
+    .modal-backdrop.show {
+      display: flex;
+    }
+
+    .deco-modal {
+      position: relative;
+      width: 100%;
+      max-width: 320px;
+      background: linear-gradient(165deg, #3B1222 0%, #1C0813 100%);
+      border: 2.5px solid #E3AE56;
+      border-radius: 16px;
+      padding: 24px 22px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 14px;
+      box-shadow: 0 18px 46px rgba(0, 0, 0, 0.8), 0 0 24px rgba(227, 174, 86, 0.25);
+      animation: modalPop 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .deco-modal::before {
+      content: "";
+      position: absolute;
+      inset: 5px;
+      border-radius: 11px;
+      border: 1.5px dotted rgba(252, 232, 178, 0.65);
+      pointer-events: none;
+    }
+
+    @keyframes modalPop {
+      from { transform: scale(0.9); opacity: 0; }
+      to { transform: scale(1); opacity: 1; }
+    }
+
+    .modal-title {
+      font-family: var(--serif-font);
+      font-size: 24px;
+      font-weight: 900;
+      color: #FCE8B2;
+      letter-spacing: 1px;
+    }
+
+    .modal-stats {
+      width: 100%;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .stat-box {
+      background: rgba(20, 8, 16, 0.72);
+      border: 1px solid rgba(227, 174, 86, 0.45);
+      border-radius: 10px;
+      padding: 10px 8px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 2px;
+    }
+
+    .stat-box.full {
+      grid-column: span 2;
+    }
+
+    .stat-label {
+      font-size: 11px;
+      color: rgba(252, 232, 178, 0.75);
+    }
+
+    .stat-val {
+      font-family: var(--serif-font);
+      font-size: 22px;
+      font-weight: 900;
+      color: #FFF2CC;
+    }
+
+    .help-list {
+      width: 100%;
+      font-size: 12.5px;
+      line-height: 1.65;
+      color: #F4E6CE;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .deco-btn {
+      width: 100%;
+      padding: 11px 18px;
+      border-radius: 999px;
+      border: 1.5px solid #FCE8B2;
+      background: linear-gradient(180deg, #B5394A 0%, #6E1A2A 100%);
+      color: #FFF4D4;
+      font-family: inherit;
+      font-size: 15px;
+      font-weight: 700;
+      letter-spacing: 1px;
+      cursor: pointer;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.5);
+      transition: transform 0.12s ease, filter 0.12s ease;
+    }
+
+    .deco-btn:active {
+      transform: scale(0.96);
+      filter: brightness(1.1);
+    }
+
+    /* =========================================================================
+       11. 手机竖屏响应式重排（保持完整复古剧场视觉）
+       ========================================================================= */
+    @media (max-width: 820px) {
+      .stage-container {
+        flex-direction: column;
+        justify-content: space-between;
+        gap: 6px;
+        padding: 44px 10px max(10px, env(safe-area-inset-bottom));
+      }
+
+      /* 移动端顶部合并为紧凑 HUD 行 */
+      .mobile-hud-top {
+        width: 100%;
+        max-width: 420px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+      }
+
+      .left-panel {
+        width: auto;
+        flex: 1;
+        gap: 5px;
+        align-items: stretch;
+      }
+
+      .marquee-sign {
+        padding: 8px 10px 6px;
+        flex-direction: row;
+        justify-content: space-between;
+        gap: 8px;
+      }
+
+      .mode-ribbon {
+        top: -10px;
+        left: 8px;
+        font-size: 9.5px;
+        padding: 1px 7px;
+      }
+
+      .infinity-badge {
+        width: 32px;
+        height: 20px;
+        top: -9px;
+        right: -6px;
+      }
+
+      .rank-starburst {
+        width: 26px;
+        height: 26px;
+        left: -10px;
+        bottom: -6px;
+      }
+
+      .rank-display {
+        font-size: 28px;
+        padding: 0 2px;
+      }
+
+      .score-capsule {
+        padding: 4px 10px;
+        width: auto;
+        flex: 1;
+      }
+
+      .score-num {
+        font-size: 18px;
+      }
+
+      .lines-bar {
+        display: none;
+      }
+
+      .right-panel {
+        width: auto;
+        flex-direction: row;
+        gap: 8px;
+      }
+
+      .turn-medallion {
+        width: 62px;
+        height: 62px;
+        flex-shrink: 0;
+      }
+
+      .turn-num {
+        font-size: 20px;
+      }
+
+      .turn-label {
+        font-size: 8.5px;
+      }
+
+      .hourglass-icon {
+        width: 16px;
+        height: 16px;
+        right: -2px;
+        bottom: 0;
+      }
+
+      /* 移动端底部道具栏：4 个菱形水平错落排列，方便拇指向上拖拽 */
+      .mobile-props-dock {
+        width: 100%;
+        max-width: 400px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 6px;
+      }
+
+      .diamond-cluster {
+        width: 300px;
+        height: 76px;
+      }
+
+      .diamond-slot {
+        width: 54px;
+        height: 54px;
+      }
+
+      .diamond-slot.pos-top    { top: 10px; left: 14px;  }
+      .diamond-slot.pos-left   { top: 10px; left: 88px;  }
+      .diamond-slot.pos-right  { top: 10px; left: 162px; right: auto; }
+      .diamond-slot.pos-bottom { top: 10px; left: 236px; bottom: auto; }
+
+      .diamond-inner {
+        width: 56px;
+        height: 56px;
+      }
+
+      .diamond-icon {
+        width: 22px;
+        height: 22px;
+      }
+
+      .diamond-count {
+        font-size: 9.5px;
+      }
+
+      .diamond-name {
+        font-size: 8.5px;
+      }
+
+      .reward-ribbon {
+        padding: 3px 14px;
+        font-size: 11px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <!-- =========================================================================
+       全屏 1920s 复古剧场 SVG 背景（红丝绒帷幕、二层雕花包厢、暖金舞台灯）
+       ========================================================================= -->
+  <div class="theater-bg">
+    <svg viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <linearGradient id="curtainL" x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0%" stop-color="#22060D"/>
+          <stop offset="35%" stop-color="#5E1325"/>
+          <stop offset="68%" stop-color="#360915"/>
+          <stop offset="100%" stop-color="#76192F"/>
+        </linearGradient>
+        <linearGradient id="curtainR" x1="1" y1="0" x2="0" y2="0">
+          <stop offset="0%" stop-color="#22060D"/>
+          <stop offset="35%" stop-color="#5E1325"/>
+          <stop offset="68%" stop-color="#360915"/>
+          <stop offset="100%" stop-color="#76192F"/>
+        </linearGradient>
+        <radialGradient id="stageGlow" cx="50%" cy="46%" r="48%">
+          <stop offset="0%" stop-color="#E87D8A" stop-opacity="0.45"/>
+          <stop offset="45%" stop-color="#8C263D" stop-opacity="0.35"/>
+          <stop offset="100%" stop-color="#1A060E" stop-opacity="0"/>
+        </radialGradient>
+        <radialGradient id="lampGlow" cx="50%" cy="50%" r="50%">
+          <stop offset="0%" stop-color="#FFE6A8" stop-opacity="0.9"/>
+          <stop offset="45%" stop-color="#E5984E" stop-opacity="0.35"/>
+          <stop offset="100%" stop-color="#E5984E" stop-opacity="0"/>
+        </radialGradient>
+      </defs>
+
+      <!-- 中央剧场暖光 -->
+      <rect width="1440" height="900" fill="url(#stageGlow)"/>
+
+      <!-- 远景二层剧场包厢剪影 -->
+      <path d="M0 200 Q260 250 520 220 L520 265 Q260 295 0 245 Z" fill="#18060D" opacity="0.88"/>
+      <path d="M1440 200 Q1180 250 920 220 L920 265 Q1180 295 1440 245 Z" fill="#18060D" opacity="0.88"/>
+      <!-- 包厢金色栏杆装饰线 -->
+      <path d="M0 212 Q260 262 520 232" stroke="#C9924A" stroke-width="2" fill="none" opacity="0.45"/>
+      <path d="M1440 212 Q1180 262 920 232" stroke="#C9924A" stroke-width="2" fill="none" opacity="0.45"/>
+
+      <!-- 左右暖色壁灯 -->
+      <circle cx="240" cy="340" r="65" fill="url(#lampGlow)"/>
+      <circle cx="1200" cy="340" r="65" fill="url(#lampGlow)"/>
+      <circle cx="240" cy="610" r="55" fill="url(#lampGlow)"/>
+      <circle cx="1200" cy="610" r="55" fill="url(#lampGlow)"/>
+
+      <!-- 底部微弱复古圆桌剪影 -->
+      <ellipse cx="180" cy="830" rx="115" ry="28" fill="#172A24" stroke="#8C6738" stroke-width="2" opacity="0.65"/>
+      <ellipse cx="1260" cy="830" rx="115" ry="28" fill="#172A24" stroke="#8C6738" stroke-width="2" opacity="0.65"/>
+
+      <!-- 左侧垂坠天鹅绒帷幕 -->
+      <path d="M0 0 L245 0 C225 220 190 450 230 900 L0 900 Z" fill="url(#curtainL)"/>
+      <path d="M0 0 L150 0 C130 240 165 520 120 900 L0 900 Z" fill="#2B0712" opacity="0.55"/>
+      <path d="M195 0 C175 240 155 520 185 900" stroke="#9E2A42" stroke-width="4" fill="none" opacity="0.4"/>
+
+      <!-- 右侧垂坠天鹅绒帷幕 -->
+      <path d="M1440 0 L1195 0 C1215 220 1250 450 1210 900 L1440 900 Z" fill="url(#curtainR)"/>
+      <path d="M1440 0 L1290 0 C1310 240 1275 520 1320 900 L1440 900 Z" fill="#2B0712" opacity="0.55"/>
+      <path d="M1245 0 C1265 240 1285 520 1255 900" stroke="#9E2A42" stroke-width="4" fill="none" opacity="0.4"/>
+
+      <!-- 顶部帷幔弧形 -->
+      <path d="M0 0 L1440 0 L1440 72 Q1080 128 720 62 Q360 128 0 72 Z" fill="#240610" opacity="0.92"/>
+      <path d="M0 72 Q360 128 720 62 Q1080 128 1440 72" stroke="#D9A24B" stroke-width="2" fill="none" opacity="0.5"/>
+    </svg>
+  </div>
+  <div class="stage-bokeh"></div>
+
+  <!-- 顶部角落复古按钮 -->
+  <div class="top-controls">
+    <div class="top-ctrl-group">
+      <button class="vintage-icon-btn" id="helpBtn" type="button" title="玩法说明" aria-label="玩法说明">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="9"/>
+          <path d="M9.5 9.5a2.5 2.5 0 0 1 5 0c0 1.8-2.5 2-2.5 4"/>
+          <circle cx="12" cy="17" r="0.8" fill="currentColor"/>
+        </svg>
+      </button>
+      <button class="vintage-icon-btn" id="soundBtn" type="button" title="音效开关" aria-label="音效开关">
+        <svg id="soundIconOn" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>
+          <path d="M15.5 8.5a5 5 0 0 1 0 7"/>
+          <path d="M19 5a9.5 9.5 0 0 1 0 14"/>
+        </svg>
+        <svg id="soundIconOff" style="display:none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>
+          <line x1="22" y1="9" x2="16" y2="15"/>
+          <line x1="16" y1="9" x2="22" y2="15"/>
+        </svg>
+      </button>
+    </div>
+    <div class="top-ctrl-group">
+      <button class="vintage-icon-btn" id="topRestartBtn" type="button" title="重新开始" aria-label="重新开始">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M3 12a9 9 0 1 0 3-6.7L3 8"/>
+          <path d="M3 3v5h5"/>
+        </svg>
+      </button>
+    </div>
+  </div>
+
+  <!-- =========================================================================
+       主舞台容器
+       ========================================================================= -->
+  <div class="stage-container" id="stageContainer">
+    <!-- 左侧：百老汇复古灯泡灯牌 -->
+    <aside class="left-panel" id="leftPanel">
+      <div class="marquee-sign">
+        <div class="mode-ribbon">当前模式 · Slidey</div>
+        <!-- 霓虹蓝 ∞ 徽章 -->
+        <div class="infinity-badge" aria-hidden="true">
+          <svg viewBox="0 0 60 32" fill="none">
+            <path d="M18 8C11 8 7 12 7 16C7 20 11 24 18 24C24 24 28 16 30 16C32 16 36 8 42 8C49 8 53 12 53 16C53 20 49 24 42 24C36 24 32 16 30 16C28 16 24 8 18 8Z"
+                  stroke="#7ED4FF" stroke-width="4" stroke-linecap="round"/>
+            <path d="M18 8C11 8 7 12 7 16C7 20 11 24 18 24C24 24 28 16 30 16C32 16 36 8 42 8C49 8 53 12 53 16C53 20 49 24 42 24C36 24 32 16 30 16C28 16 24 8 18 8Z"
+                  stroke="#FFFFFF" stroke-width="1.4" stroke-dasharray="2 4" stroke-linecap="round"/>
+          </svg>
+        </div>
+        <!-- 金色八角星装饰 -->
+        <svg class="rank-starburst" viewBox="0 0 48 48" aria-hidden="true">
+          <path d="M24 2 L28 17 L44 12 L32 24 L44 36 L28 31 L24 46 L20 31 L4 36 L16 24 L4 12 L20 17 Z"
+                fill="url(#starGold)" stroke="#FFF4D2" stroke-width="1.2"/>
+          <defs>
+            <radialGradient id="starGold" cx="50%" cy="50%" r="50%">
+              <stop offset="0%" stop-color="#FFF7D6"/>
+              <stop offset="60%" stop-color="#EAB552"/>
+              <stop offset="100%" stop-color="#A86D24"/>
+            </radialGradient>
+          </defs>
+        </svg>
+
+        <div class="rank-display" id="rankDisplay">C</div>
+        <div class="score-capsule">
+          <span class="score-num" id="scoreValue">0</span>
+        </div>
+      </div>
+
+      <div class="lines-bar">
+        <span>消除</span>
+        <strong id="linesValue">0</strong>
+      </div>
+    </aside>
+
+    <!-- 中央：9×9 烟熏玻璃棋盘 + 做旧银蓝边框 + 预告条 -->
+    <main class="center-board-area">
+      <div class="board-frame" id="boardFrame">
+        <!-- 做旧银蓝冰霜 grunge SVG 边框 -->
+        <svg class="grunge-border-svg" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+          <defs>
+            <filter id="grungeEdge" x="-8%" y="-8%" width="116%" height="116%">
+              <feTurbulence type="fractalNoise" baseFrequency="0.065" numOctaves="3" seed="11" result="noise"/>
+              <feDisplacementMap in="SourceGraphic" in2="noise" scale="2.2" xChannelSelector="R" yChannelSelector="G"/>
+            </filter>
+            <linearGradient id="frostedSilver" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stop-color="#C8DCF0"/>
+              <stop offset="30%" stop-color="#8FA8C2"/>
+              <stop offset="55%" stop-color="#E2EEFA"/>
+              <stop offset="80%" stop-color="#7C96B2"/>
+              <stop offset="100%" stop-color="#BBD0E6"/>
+            </linearGradient>
+          </defs>
+          <rect x="1.2" y="1.2" width="97.6" height="97.6" rx="2.2" fill="none"
+                stroke="url(#frostedSilver)" stroke-width="1.8" filter="url(#grungeEdge)" opacity="0.92"/>
+          <rect x="1.8" y="1.8" width="96.4" height="96.4" rx="1.8" fill="none"
+                stroke="rgba(255,255,255,0.45)" stroke-width="0.5"/>
+        </svg>
+
+        <div class="board-grid" id="boardGrid">
+          <div class="top-danger-zone"></div>
+          <div class="move-ghost" id="moveGhost"></div>
+          <div class="row-highlight-frame" id="rowHighlight"></div>
+          <div class="single-reticle" id="singleReticle"></div>
+          <div class="blocks-layer" id="blocksLayer"></div>
+          <div class="fx-layer" id="fxLayer"></div>
+        </div>
+
+        <!-- 底部金色虚点线 + 下一波预告条 -->
+        <div class="preview-divider"></div>
+        <div class="preview-bar" id="previewBar"></div>
+      </div>
+    </main>
+
+    <!-- 右侧：回合圆形徽章 + 4 菱形道具簇 + 倒计时丝带 -->
+    <aside class="right-panel" id="rightPanel">
+      <div class="turn-medallion" id="turnMedallion">
+        <span class="turn-num" id="turnValue">0</span>
+        <span class="turn-label">当前回合</span>
+        <svg class="hourglass-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <path d="M6 3h12M6 21h12M8 3v3.5c0 2 4 3.5 4 5.5s-4 3.5-4 5.5V21M16 3v3.5c0 2-4 3.5-4 5.5s4 3.5 4 5.5V21"
+                stroke="#FCE8B2" stroke-width="1.8" stroke-linecap="round"/>
+          <path d="M9.5 18.5h5L12 15.5z" fill="#7ED4FF"/>
+        </svg>
+      </div>
+
+      <div class="diamond-cluster" id="diamondCluster">
+        <!-- 上：整行消除 -->
+        <div class="diamond-slot pos-top empty" data-prop="row" id="slot-row">
+          <div class="diamond-inner">
+            <div class="diamond-icon" id="icon-row"></div>
+            <span class="diamond-count" id="badge-row">0/2</span>
+            <span class="diamond-name">整行消除</span>
+          </div>
+        </div>
+        <!-- 左：单块消除 -->
+        <div class="diamond-slot pos-left empty" data-prop="single" id="slot-single">
+          <div class="diamond-inner">
+            <div class="diamond-icon" id="icon-single"></div>
+            <span class="diamond-count" id="badge-single">0/2</span>
+            <span class="diamond-name">单块消除</span>
+          </div>
+        </div>
+        <!-- 右：同色消除 -->
+        <div class="diamond-slot pos-right empty" data-prop="color" id="slot-color">
+          <div class="diamond-inner">
+            <div class="diamond-icon" id="icon-color"></div>
+            <span class="diamond-count" id="badge-color">0/2</span>
+            <span class="diamond-name">同色消除</span>
+          </div>
+        </div>
+        <!-- 下：单块移动 -->
+        <div class="diamond-slot pos-bottom empty" data-prop="move" id="slot-move">
+          <div class="diamond-inner">
+            <div class="diamond-icon" id="icon-move"></div>
+            <span class="diamond-count" id="badge-move">0/2</span>
+            <span class="diamond-name">单块移动</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="reward-ribbon" id="rewardRibbon">
+        <strong id="rewardCountdown">10</strong> 回合后奖励
+      </div>
+    </aside>
+  </div>
+
+  <!-- 道具拖拽悬浮图标 -->
+  <div class="prop-drag-ghost" id="propDragGhost"></div>
+
+  <!-- 游戏结束弹窗 -->
+  <div class="modal-backdrop" id="gameOverModal">
+    <div class="deco-modal">
+      <div class="modal-title">演出落幕</div>
+      <div class="modal-stats">
+        <div class="stat-box">
+          <span class="stat-label">最终评级</span>
+          <span class="stat-val" id="finalRank">C</span>
+        </div>
+        <div class="stat-box">
+          <span class="stat-label">最终分数</span>
+          <span class="stat-val" id="finalScore">0</span>
+        </div>
+        <div class="stat-box">
+          <span class="stat-label">累计消除</span>
+          <span class="stat-val" id="finalLines">0</span>
+        </div>
+        <div class="stat-box">
+          <span class="stat-label">存活回合</span>
+          <span class="stat-val" id="finalTurns">0</span>
+        </div>
+      </div>
+      <button class="deco-btn" id="restartBtn" type="button">再来一局</button>
+    </div>
+  </div>
+
+  <!-- 玩法说明弹窗 -->
+  <div class="modal-backdrop" id="helpModal">
+    <div class="deco-modal">
+      <div class="modal-title">Slidey 玩法</div>
+      <div class="help-list">
+        <div>• 左右拖动棋盘中的方块至空隙处，松手后所有悬空方块同步掉落，填满整行即可消除。</div>
+        <div>• 单次消除多行或触发连续掉落连锁消除，可获得超高倍率加分与评级晋升（C → SSS）。</div>
+        <div>• 消除带有徽章的方块或每满 10 回合，均可获得随机道具（每种上限 2 个）。</div>
+        <div>• 将菱形道具拖到棋盘方块上即可触发：<strong>同色消除</strong>、<strong>整行消除</strong>、<strong>单块消除</strong>、<strong>单块移动</strong>。</div>
+      </div>
+      <button class="deco-btn" id="closeHelpBtn" type="button">知道了</button>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      'use strict';
+
+      /* =====================================================================
+         1. 核心常量与复古釉面调色板
+         ===================================================================== */
+      const ROWS = 9;
+      const COLS = 9;
+      const MAX_PROP_COUNT = 2;
+      const BLOCK_GAP = 2.5;
+
+      // 截图一比一复古釉面色板
+      const PALETTE = [
+        { id: 'rose',      fill: '#DF8398', dark: '#B85D74' }, // 烟粉玫瑰
+        { id: 'apricot',   fill: '#E59960', dark: '#C0723C' }, // 暖杏橘
+        { id: 'mustard',   fill: '#E3B96D', dark: '#BD9244' }, // 复古蜂蜜黄
+        { id: 'seafoam',   fill: '#59A697', dark: '#3D8275' }, // 复古海沫青
+        { id: 'cerulean',  fill: '#5AA8D4', dark: '#3B82AD' }, // 蔚蓝釉色
+        { id: 'indigo',    fill: '#7377BC', dark: '#525699' }  // 柔雾靛紫
+      ];
+
+      const PROP_TYPES = ['row', 'single', 'color', 'move'];
+
+      // 复古徽章风格 SVG 道具图标
+      const PROP_SVGS = {
+        // 整行消除：复古保龄球/横扫冲击波徽章
+        row: `<svg viewBox="0 0 32 32" fill="none">
+          <circle cx="18" cy="16" r="9.5" fill="#467294" stroke="#FCE8B2" stroke-width="1.6"/>
+          <circle cx="15.5" cy="13.5" r="1.4" fill="#FCE8B2"/>
+          <circle cx="19.5" cy="12.8" r="1.4" fill="#FCE8B2"/>
+          <circle cx="18" cy="16.5" r="1.4" fill="#FCE8B2"/>
+          <path d="M3 11h7M2 16h6M4 21h7" stroke="#FCE8B2" stroke-width="2" stroke-linecap="round"/>
+        </svg>`,
+        // 单块消除：复古金色靶心准星
+        single: `<svg viewBox="0 0 32 32" fill="none">
+          <circle cx="16" cy="16" r="11" fill="#3D6B5E" stroke="#FCE8B2" stroke-width="1.6"/>
+          <circle cx="16" cy="16" r="7" fill="#C94E5A" stroke="#FCE8B2" stroke-width="1.3"/>
+          <circle cx="16" cy="16" r="3" fill="#FCE8B2"/>
+          <path d="M16 3v5M16 24v5M3 16h5M24 16h5" stroke="#FFF4D4" stroke-width="1.6" stroke-linecap="round"/>
+        </svg>`,
+        // 同色消除：复古彩色罗盘/幸运轮盘
+        color: `<svg viewBox="0 0 32 32" fill="none">
+          <circle cx="16" cy="16" r="11" fill="#2B1626" stroke="#FCE8B2" stroke-width="1.7"/>
+          <path d="M16 5v22M5 16h22M8.2 8.2l15.6 15.6M23.8 8.2L8.2 23.8" stroke="#FCE8B2" stroke-width="1.2" opacity="0.75"/>
+          <circle cx="16" cy="9.5" r="2.2" fill="#DF8398"/>
+          <circle cx="22.5" cy="16" r="2.2" fill="#E3B96D"/>
+          <circle cx="16" cy="22.5" r="2.2" fill="#59A697"/>
+          <circle cx="9.5" cy="16" r="2.2" fill="#5AA8D4"/>
+          <circle cx="16" cy="16" r="2.8" fill="#FFF4D4"/>
+        </svg>`,
+        // 单块移动：蓝金棱镜三角 + 四向箭头
+        move: `<svg viewBox="0 0 32 32" fill="none">
+          <path d="M16 4L28 25.5H4L16 4Z" fill="#467A9E" stroke="#FCE8B2" stroke-width="1.7" stroke-linejoin="round"/>
+          <path d="M16 12v10M11 17h10" stroke="#FFF4D4" stroke-width="2" stroke-linecap="round"/>
+          <path d="M14 14l2-2 2 2M14 20l2 2 2-2M13 15l-2 2 2 2M19 15l2 2-2 2" stroke="#FFF4D4" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>`
+      };
+
+      /* =====================================================================
+         2. 复古合成音效（Web Audio API，支持静音开关）
+         ===================================================================== */
+      class VintageAudio {
+        constructor() {
+          this.ctx = null;
+          this.enabled = true;
+        }
+        unlock() {
+          if (!this.enabled) return;
+          try {
+            if (!this.ctx) {
+              const AudioCtx = window.AudioContext || window.webkitAudioContext;
+              if (AudioCtx) this.ctx = new AudioCtx();
+            }
+            if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume();
+          } catch (_) {}
+        }
+        tone(freq, dur, type = 'sine', vol = 0.08, endFreq = null) {
+          if (!this.enabled || !this.ctx) return;
+          try {
+            const now = this.ctx.currentTime;
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = type;
+            osc.frequency.setValueAtTime(freq, now);
+            if (endFreq !== null) {
+              osc.frequency.exponentialRampToValueAtTime(endFreq, now + dur);
+            }
+            gain.gain.setValueAtTime(vol, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+            osc.connect(gain);
+            gain.connect(this.ctx.destination);
+            osc.start(now);
+            osc.stop(now + dur);
+          } catch (_) {}
+        }
+        slide() {
+          this.tone(420, 0.05, 'triangle', 0.055, 560);
+        }
+        drop() {
+          this.tone(170, 0.085, 'sine', 0.08, 92);
+        }
+        clear(lines = 1, combo = 1) {
+          const root = 440 * Math.pow(1.06, Math.min(8, (combo - 1) * 2));
+          const chord = lines >= 3 ? [1, 1.25, 1.5, 1.875, 2]
+                      : lines === 2 ? [1, 1.25, 1.5, 2]
+                      : [1, 1.25, 1.5];
+          chord.forEach((ratio, idx) => {
+            setTimeout(() => {
+              this.tone(root * ratio, 0.18, 'triangle', 0.075);
+            }, idx * 42);
+          });
+        }
+        propGain() {
+          this.tone(587, 0.09, 'triangle', 0.07, 880);
+          setTimeout(() => this.tone(880, 0.14, 'sine', 0.06, 1174), 70);
+        }
+        propUse() {
+          this.tone(392, 0.12, 'triangle', 0.08, 784);
+        }
+      }
+      const sfx = new VintageAudio();
+
+      /* =====================================================================
+         3. 冰裂纹 / 水波焦散纹理生成器（每个方块独一无二）
+         ===================================================================== */
+      function buildCrackleSVG(widthCells, seed) {
+        const w = widthCells * 100;
+        const h = 100;
+        // 简单确定性伪随机，让冰裂纹集中在右侧与底部边缘，还原截图质感
+        let s = seed * 9301 + 49297;
+        const rand = () => {
+          s = (s * 9301 + 49297) % 233280;
+          return s / 233280;
+        };
+
+        const xStart = widthCells === 1 ? 30 : w - 135;
+        const nodes = [];
+        const count = widthCells === 1 ? 5 : 8;
+        for (let i = 0; i < count; i++) {
+          nodes.push({
+            x: xStart + rand() * (w - xStart - 4),
+            y: 8 + rand() * 84
+          });
+        }
+        // 加入边缘锚点
+        nodes.push({ x: w, y: 18 + rand() * 25 });
+        nodes.push({ x: w, y: 58 + rand() * 32 });
+        nodes.push({ x: xStart + 20 + rand() * 40, y: h });
+        nodes.push({ x: w - 25, y: 0 });
+
+        let paths = '';
+        for (let i = 0; i < nodes.length; i++) {
+          for (let j = i + 1; j < nodes.length; j++) {
+            const dx = nodes[i].x - nodes[j].x;
+            const dy = nodes[i].y - nodes[j].y;
+            const d = Math.hypot(dx, dy);
+            if (d < 78) {
+              const mx = (nodes[i].x + nodes[j].x) / 2 + (rand() - 0.5) * 10;
+              const my = (nodes[i].y + nodes[j].y) / 2 + (rand() - 0.5) * 10;
+              paths += `<path d="M${nodes[i].x.toFixed(1)} ${nodes[i].y.toFixed(1)} Q${mx.toFixed(1)} ${my.toFixed(1)} ${nodes[j].x.toFixed(1)} ${nodes[j].y.toFixed(1)}" />`;
+            }
+          }
+        }
+
+        // 底部柔和反光丝带
+        const glossY = 82 + rand() * 10;
+        return `<svg class="block-crackle-svg" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" aria-hidden="true">
+          <g fill="none" stroke="rgba(255, 250, 242, 0.52)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            ${paths}
+          </g>
+          <path d="M8 ${glossY} Q${w * 0.45} ${glossY + 9} ${w - 8} ${glossY - 4}" fill="none" stroke="rgba(255,255,255,0.28)" stroke-width="3" stroke-linecap="round"/>
+        </svg>`;
+      }
+
+      /* =====================================================================
+         4. DOM 引用与游戏状态
+         ===================================================================== */
+      const stageContainer = document.getElementById('stageContainer');
+      const leftPanel = document.getElementById('leftPanel');
+      const rightPanel = document.getElementById('rightPanel');
+      const turnMedallion = document.getElementById('turnMedallion');
+      const diamondCluster = document.getElementById('diamondCluster');
+      const rewardRibbon = document.getElementById('rewardRibbon');
+
+      const boardGrid = document.getElementById('boardGrid');
+      const blocksLayer = document.getElementById('blocksLayer');
+      const fxLayer = document.getElementById('fxLayer');
+      const previewBar = document.getElementById('previewBar');
+      const rowHighlightEl = document.getElementById('rowHighlight');
+      const singleReticleEl = document.getElementById('singleReticle');
+      const moveGhostEl = document.getElementById('moveGhost');
+      const propDragGhostEl = document.getElementById('propDragGhost');
+
+      const scoreValueEl = document.getElementById('scoreValue');
+      const rankDisplayEl = document.getElementById('rankDisplay');
+      const linesValueEl = document.getElementById('linesValue');
+      const turnValueEl = document.getElementById('turnValue');
+      const rewardCountdownEl = document.getElementById('rewardCountdown');
+
+      const gameOverModal = document.getElementById('gameOverModal');
+      const finalRankEl = document.getElementById('finalRank');
+      const finalScoreEl = document.getElementById('finalScore');
+      const finalLinesEl = document.getElementById('finalLines');
+      const finalTurnsEl = document.getElementById('finalTurns');
+
+      const helpModal = document.getElementById('helpModal');
+      const helpBtn = document.getElementById('helpBtn');
+      const closeHelpBtn = document.getElementById('closeHelpBtn');
+      const soundBtn = document.getElementById('soundBtn');
+      const soundIconOn = document.getElementById('soundIconOn');
+      const soundIconOff = document.getElementById('soundIconOff');
+      const topRestartBtn = document.getElementById('topRestartBtn');
+      const restartBtn = document.getElementById('restartBtn');
+
+      let cellSize = 40;
+      let nextBlockId = 1;
+      let blocks = [];
+      let nextRowSpec = [];
+      let score = 0;
+      let linesCleared = 0;
+      let turnCount = 0;
+      let currentRank = 'C';
+      let isBusy = false;
+      let isGameOver = false;
+
+      const propCounts = { row: 0, single: 0, color: 0, move: 0 };
+      let moveModeState = { active: false, selectedBlock: null };
+      let dragState = null;
+      let propDragState = null;
+
+      /* =====================================================================
+         5. 响应式布局适配器（桌面三栏 / 手机竖屏 HUD + 底部菱形道具）
+         ===================================================================== */
+      let mobileHudTop = null;
+      let mobilePropsDock = null;
+
+      function syncResponsiveDOM() {
+        const isMobile = window.innerWidth <= 820;
+
+        if (isMobile) {
+          if (!mobileHudTop) {
+            mobileHudTop = document.createElement('div');
+            mobileHudTop.className = 'mobile-hud-top';
+          }
+          if (!mobilePropsDock) {
+            mobilePropsDock = document.createElement('div');
+            mobilePropsDock.className = 'mobile-props-dock';
+          }
+          if (mobileHudTop.parentNode !== stageContainer) {
+            stageContainer.insertBefore(mobileHudTop, stageContainer.firstChild);
+          }
+          if (leftPanel.parentNode !== mobileHudTop) {
+            mobileHudTop.appendChild(leftPanel);
+          }
+          if (turnMedallion.parentNode !== mobileHudTop) {
+            mobileHudTop.appendChild(turnMedallion);
+          }
+          if (mobilePropsDock.parentNode !== stageContainer) {
+            stageContainer.appendChild(mobilePropsDock);
+          }
+          if (diamondCluster.parentNode !== mobilePropsDock) {
+            mobilePropsDock.appendChild(diamondCluster);
+          }
+          if (rewardRibbon.parentNode !== mobilePropsDock) {
+            mobilePropsDock.appendChild(rewardRibbon);
+          }
+          rightPanel.style.display = 'none';
+        } else {
+          rightPanel.style.display = 'flex';
+          if (leftPanel.parentNode !== stageContainer) {
+            stageContainer.insertBefore(leftPanel, stageContainer.firstChild);
+          }
+          if (turnMedallion.parentNode !== rightPanel) {
+            rightPanel.appendChild(turnMedallion);
+          }
+          if (diamondCluster.parentNode !== rightPanel) {
+            rightPanel.appendChild(diamondCluster);
+          }
+          if (rewardRibbon.parentNode !== rightPanel) {
+            rightPanel.appendChild(rewardRibbon);
+          }
+          if (mobileHudTop && mobileHudTop.parentNode) mobileHudTop.parentNode.removeChild(mobileHudTop);
+          if (mobilePropsDock && mobilePropsDock.parentNode) mobilePropsDock.parentNode.removeChild(mobilePropsDock);
+        }
+      }
+
+      function computeLayout() {
+        syncResponsiveDOM();
+        const vw = window.innerWidth;
+        const vh = window.innerHeight;
+        const isMobile = vw <= 820;
+
+        let maxBoardW, maxBoardH;
+        if (isMobile) {
+          maxBoardW = vw - 36;
+          maxBoardH = vh - 265;
+        } else {
+          maxBoardW = vw - 470;
+          maxBoardH = vh - 104;
+        }
+
+        const raw = Math.floor(Math.min(maxBoardW, maxBoardH) / COLS);
+        cellSize = Math.max(26, Math.min(54, raw));
+        document.documentElement.style.setProperty('--cell-size', `${cellSize}px`);
+
+        renderAllBlocks(true);
+        renderPreviewBar();
+      }
+
+      /* =====================================================================
+         6. 评级计算与 UI 刷新
+         ===================================================================== */
+      function getRankForScore(s) {
+        if (s >= 50000) return 'SSS';
+        if (s >= 28000) return 'SS';
+        if (s >= 14000) return 'S';
+        if (s >= 6000)  return 'A';
+        if (s >= 2000)  return 'B';
+        return 'C';
+      }
+
+      function updateScore(delta) {
+        if (delta <= 0) return;
+        score += delta;
+        scoreValueEl.textContent = String(score);
+        scoreValueEl.classList.remove('bump');
+        scoreValueEl.offsetHeight;
+        scoreValueEl.classList.add('bump');
+        setTimeout(() => scoreValueEl.classList.remove('bump'), 150);
+
+        const nextRank = getRankForScore(score);
+        if (nextRank !== currentRank) {
+          currentRank = nextRank;
+          rankDisplayEl.textContent = currentRank;
+          rankDisplayEl.classList.remove('pop');
+          rankDisplayEl.offsetHeight;
+          rankDisplayEl.classList.add('pop');
+          setTimeout(() => rankDisplayEl.classList.remove('pop'), 240);
+        }
+      }
+
+      function updateTurnAndCountdown() {
+        turnValueEl.textContent = String(turnCount);
+        const rem = 10 - (turnCount % 10);
+        rewardCountdownEl.textContent = String(rem);
+      }
+
+      function updatePropUI(pulseType = null) {
+        for (const type of PROP_TYPES) {
+          const count = propCounts[type];
+          const slot = document.getElementById(`slot-${type}`);
+          const badge = document.getElementById(`badge-${type}`);
+          badge.textContent = `${count}/${MAX_PROP_COUNT}`;
+          slot.classList.toggle('empty', count <= 0);
+          slot.classList.toggle('has-stock', count > 0);
+          slot.classList.toggle('active-mode', type === 'move' && moveModeState.active);
+
+          if (pulseType === type) {
+            slot.classList.remove('gain-pulse');
+            slot.offsetHeight;
+            slot.classList.add('gain-pulse');
+          }
+        }
+      }
+
+      function grantProp(type) {
+        if (!type || propCounts[type] >= MAX_PROP_COUNT) return false;
+        propCounts[type] += 1;
+        updatePropUI(type);
+        sfx.propGain();
+        return true;
+      }
+
+      function grantRandomProp() {
+        const available = PROP_TYPES.filter(t => propCounts[t] < MAX_PROP_COUNT);
+        if (available.length === 0) return;
+        const pick = available[Math.floor(Math.random() * available.length)];
+        grantProp(pick);
+      }
+
+      /* =====================================================================
+         7. 网格逻辑与随机行生成
+         ===================================================================== */
+      function buildOccupancyGrid(excludeBlockId = null) {
+        const grid = Array.from({ length: ROWS }, () => Array(COLS).fill(null));
+        for (const b of blocks) {
+          if (b.id === excludeBlockId) continue;
+          for (let c = b.col; c < b.col + b.width; c++) {
+            if (b.row >= 0 && b.row < ROWS && c >= 0 && c < COLS) {
+              grid[b.row][c] = b;
+            }
+          }
+        }
+        return grid;
+      }
+
+      function sleep(ms) {
+        return new Promise(resolve => setTimeout(resolve, ms));
+      }
+
+      function generateRandomRowSpec(propChance = 0.14, forceOneProp = false) {
+        const rowBlocks = [];
+        let col = 0;
+        let gapCount = 0;
+
+        while (col < COLS) {
+          const remaining = COLS - col;
+          const shouldGap = gapCount < 3 && Math.random() < (gapCount === 0 ? 0.32 : 0.24);
+          if (shouldGap) {
+            col += 1;
+            gapCount += 1;
+            continue;
+          }
+
+          const maxW = Math.min(4, remaining);
+          const weights = [0.24, 0.36, 0.26, 0.14].slice(0, maxW);
+          const sumW = weights.reduce((a, b) => a + b, 0);
+          let r = Math.random() * sumW;
+          let width = 1;
+          for (let i = 0; i < weights.length; i++) {
+            r -= weights[i];
+            if (r <= 0) {
+              width = i + 1;
+              break;
+            }
+          }
+
+          const colorIndex = Math.floor(Math.random() * PALETTE.length);
+          const prop = Math.random() < propChance
+            ? PROP_TYPES[Math.floor(Math.random() * PROP_TYPES.length)]
+            : null;
+
+          rowBlocks.push({ col, width, colorIndex, prop });
+          col += width;
+        }
+
+        if (rowBlocks.length === 0) {
+          const w = 1 + Math.floor(Math.random() * 3);
+          rowBlocks.push({
+            col: Math.floor(Math.random() * (COLS - w + 1)),
+            width: w,
+            colorIndex: Math.floor(Math.random() * PALETTE.length),
+            prop: null
+          });
+        }
+
+        const totalWidth = rowBlocks.reduce((acc, b) => acc + b.width, 0);
+        if (totalWidth >= COLS) {
+          const idx = Math.floor(Math.random() * rowBlocks.length);
+          if (rowBlocks[idx].width > 1) rowBlocks[idx].width -= 1;
+          else rowBlocks.splice(idx, 1);
+        }
+
+        if (forceOneProp && rowBlocks.length > 0 && !rowBlocks.some(b => b.prop)) {
+          const pick = rowBlocks[Math.floor(Math.random() * rowBlocks.length)];
+          pick.prop = PROP_TYPES[Math.floor(Math.random() * PROP_TYPES.length)];
+        }
+
+        return rowBlocks;
+      }
+
+      /* =====================================================================
+         8. 方块渲染与特效（碎裂粒子 + 复古连击飘字）
+         ===================================================================== */
+      function createBlockElement(block) {
+        const el = document.createElement('div');
+        el.className = 'block';
+        el.dataset.id = String(block.id);
+
+        const pal = PALETTE[block.colorIndex];
+        el.style.background = `linear-gradient(180deg, ${pal.fill} 0%, ${pal.dark} 100%)`;
+
+        // 注入招牌冰裂纹 SVG 纹理
+        el.innerHTML = buildCrackleSVG(block.width, block.id);
+
+        if (block.prop) {
+          const emblem = document.createElement('div');
+          emblem.className = 'block-prop-emblem';
+          emblem.innerHTML = PROP_SVGS[block.prop];
+          el.appendChild(emblem);
+        }
+
+        el.addEventListener('pointerdown', (e) => onBlockPointerDown(e, block));
+        blocksLayer.appendChild(el);
+        block.el = el;
+        positionBlockElement(block, true);
+        return el;
+      }
+
+      function positionBlockElement(block, instant = false) {
+        if (!block.el) return;
+        const w = block.width * cellSize - BLOCK_GAP * 2;
+        const h = cellSize - BLOCK_GAP * 2;
+        const x = block.col * cellSize + BLOCK_GAP;
+        const y = block.row * cellSize + BLOCK_GAP;
+
+        if (instant) block.el.style.transition = 'none';
+        block.el.style.width = `${w}px`;
+        block.el.style.height = `${h}px`;
+        block.el.style.transform = `translate3d(${x}px, ${y}px, 0)`;
+
+        if (instant) {
+          block.el.offsetHeight;
+          block.el.style.transition = '';
+        }
+      }
+
+      function renderAllBlocks(instant = false) {
+        for (const b of blocks) positionBlockElement(b, instant);
+      }
+
+      function renderPreviewBar() {
+        previewBar.innerHTML = '';
+        for (const spec of nextRowSpec) {
+          const seg = document.createElement('div');
+          seg.className = 'preview-segment';
+          seg.style.backgroundColor = PALETTE[spec.colorIndex].fill;
+          seg.style.left = `${spec.col * cellSize + BLOCK_GAP}px`;
+          seg.style.width = `${spec.width * cellSize - BLOCK_GAP * 2}px`;
+          previewBar.appendChild(seg);
+        }
+      }
+
+      function spawnShatterFX(block) {
+        const cx = (block.col + block.width / 2) * cellSize;
+        const cy = (block.row + 0.5) * cellSize;
+        const color = PALETTE[block.colorIndex].fill;
+        const count = Math.min(8, 3 + block.width * 2);
+
+        for (let i = 0; i < count; i++) {
+          const p = document.createElement('div');
+          p.className = 'shatter-particle';
+          const size = 4 + Math.random() * 5;
+          const dx = (Math.random() - 0.5) * cellSize * 2.2;
+          const dy = (Math.random() - 0.65) * cellSize * 2.0;
+          const rot = (Math.random() - 0.5) * 320;
+          p.style.width = `${size}px`;
+          p.style.height = `${size}px`;
+          p.style.left = `${cx + (Math.random() - 0.5) * block.width * cellSize * 0.7}px`;
+          p.style.top = `${cy}px`;
+          p.style.backgroundColor = i % 3 === 0 ? '#FCE8B2' : color;
+          p.style.setProperty('--dx', `${dx}px`);
+          p.style.setProperty('--dy', `${dy}px`);
+          p.style.setProperty('--rot', `${rot}deg`);
+          fxLayer.appendChild(p);
+          setTimeout(() => p.remove(), 480);
+        }
+      }
+
+      function spawnComboPopup(row, text) {
+        const el = document.createElement('div');
+        el.className = 'combo-float';
+        el.style.top = `${(row + 0.5) * cellSize}px`;
+        el.textContent = text;
+        fxLayer.appendChild(el);
+        setTimeout(() => el.remove(), 880);
+      }
+
+      /* =====================================================================
+         9. 严格物理引擎：同步重力掉落 + 连锁满行消除
+         ===================================================================== */
+      async function applyGravity(animate = true) {
+        let anyMoved = false;
+        let changed = true;
+
+        while (changed) {
+          changed = false;
+          const grid = buildOccupancyGrid();
+          const sorted = [...blocks].sort((a, b) => b.row - a.row);
+
+          for (const b of sorted) {
+            let targetRow = b.row;
+            while (targetRow + 1 < ROWS) {
+              let canFall = true;
+              for (let c = b.col; c < b.col + b.width; c++) {
+                if (grid[targetRow + 1][c] !== null) {
+                  canFall = false;
+                  break;
+                }
+              }
+              if (!canFall) break;
+              targetRow += 1;
+            }
+
+            if (targetRow !== b.row) {
+              for (let c = b.col; c < b.col + b.width; c++) {
+                grid[b.row][c] = null;
+                grid[targetRow][c] = b;
+              }
+              b.row = targetRow;
+              changed = true;
+              anyMoved = true;
+            }
+          }
+        }
+
+        if (anyMoved) {
+          renderAllBlocks(!animate);
+          if (animate) {
+            sfx.drop();
+            await sleep(120);
+          }
+        }
+        return anyMoved;
+      }
+
+      async function resolveBoardCascade() {
+        let combo = 0;
+
+        while (true) {
+          await applyGravity(true);
+
+          const grid = buildOccupancyGrid();
+          const fullRows = [];
+          for (let r = 0; r < ROWS; r++) {
+            let full = true;
+            for (let c = 0; c < COLS; c++) {
+              if (grid[r][c] === null) {
+                full = false;
+                break;
+              }
+            }
+            if (full) fullRows.push(r);
+          }
+
+          if (fullRows.length === 0) break;
+
+          combo += 1;
+          const fullRowSet = new Set(fullRows);
+          const toClear = blocks.filter(b => fullRowSet.has(b.row));
+          const avgRow = fullRows[Math.floor(fullRows.length / 2)];
+          await eliminateBlocks(toClear, fullRows.length, combo, avgRow);
+        }
+      }
+
+      async function eliminateBlocks(targetBlocks, clearedRowCount = 0, combo = 1, popupRow = 4) {
+        if (targetBlocks.length === 0) return;
+
+        const targetIds = new Set(targetBlocks.map(b => b.id));
+        for (const b of targetBlocks) {
+          spawnShatterFX(b);
+          if (b.el) {
+            const x = b.col * cellSize + BLOCK_GAP;
+            const y = b.row * cellSize + BLOCK_GAP;
+            b.el.classList.add('clearing');
+            b.el.style.transform = `translate3d(${x}px, ${y}px, 0) scale(0.75)`;
+          }
+        }
+
+        sfx.clear(Math.max(1, clearedRowCount), combo);
+
+        let gained = 0;
+        if (clearedRowCount > 0) {
+          linesCleared += clearedRowCount;
+          linesValueEl.textContent = String(linesCleared);
+          const baseTable = { 1: 1000, 2: 2500, 3: 5000 };
+          const base = baseTable[clearedRowCount] || (8000 + (clearedRowCount - 4) * 3000);
+          const mult = combo === 1 ? 1 : 1 + (combo - 1) * 0.5;
+          gained = Math.round(base * mult);
+          const label = combo > 1 ? `×${combo} +${gained}` : `+${gained}`;
+          spawnComboPopup(popupRow, label);
+        } else {
+          gained = targetBlocks.length * 200;
+          spawnComboPopup(popupRow, `+${gained}`);
+        }
+        updateScore(gained);
+
+        await sleep(170);
+
+        for (const b of targetBlocks) {
+          if (b.prop) grantProp(b.prop);
+          if (b.el && b.el.parentNode) b.el.parentNode.removeChild(b.el);
+        }
+        blocks = blocks.filter(b => !targetIds.has(b.id));
+      }
+
+      async function spawnBottomRow(shiftExisting = true) {
+        if (shiftExisting) {
+          if (blocks.some(b => b.row === 0)) {
+            triggerGameOver();
+            return;
+          }
+          for (const b of blocks) {
+            b.row -= 1;
+            if (b.el) b.el.classList.add('spawning');
+          }
+        }
+
+        for (const spec of nextRowSpec) {
+          const nb = {
+            id: nextBlockId++,
+            row: ROWS - 1,
+            col: spec.col,
+            width: spec.width,
+            colorIndex: spec.colorIndex,
+            prop: spec.prop,
+            el: null
+          };
+          blocks.push(nb);
+          createBlockElement(nb);
+          const x = nb.col * cellSize + BLOCK_GAP;
+          const startY = ROWS * cellSize + BLOCK_GAP;
+          nb.el.style.transition = 'none';
+          nb.el.style.transform = `translate3d(${x}px, ${startY}px, 0)`;
+          nb.el.offsetHeight;
+          nb.el.style.transition = '';
+          nb.el.classList.add('spawning');
+        }
+
+        nextRowSpec = generateRandomRowSpec(0.14, false);
+        renderPreviewBar();
+
+        renderAllBlocks(false);
+        await sleep(155);
+
+        for (const b of blocks) {
+          if (b.el) b.el.classList.remove('spawning');
+        }
+
+        await resolveBoardCascade();
+
+        if (blocks.some(b => b.row === 0)) {
+          triggerGameOver();
+        }
+      }
+
+      async function ensureBoardNotEmpty() {
+        if (blocks.length === 0 && !isGameOver) {
+          await spawnBottomRow(false);
+        }
+      }
+
+      /* =====================================================================
+         10. 方块拖动交互（横向防碰撞拖动 + 单块移动 2D 自由拖动）
+         ===================================================================== */
+      function onBlockPointerDown(e, block) {
+        if (isBusy || isGameOver) return;
+        sfx.unlock();
+
+        if (moveModeState.active) {
+          e.preventDefault();
+          e.stopPropagation();
+          selectBlockForMove(block);
+          startFree2DDrag(e, block);
+          return;
+        }
+
+        e.preventDefault();
+        e.stopPropagation();
+
+        let minCol = 0;
+        let maxCol = COLS - block.width;
+        for (const other of blocks) {
+          if (other.id === block.id || other.row !== block.row) continue;
+          if (other.col + other.width <= block.col) {
+            minCol = Math.max(minCol, other.col + other.width);
+          } else if (other.col >= block.col + block.width) {
+            maxCol = Math.min(maxCol, other.col - block.width);
+          }
+        }
+
+        block.el.classList.add('dragging');
+        if (block.el.setPointerCapture) {
+          try { block.el.setPointerCapture(e.pointerId); } catch (_) {}
+        }
+
+        dragState = {
+          mode: 'horizontal',
+          block,
+          pointerId: e.pointerId,
+          startX: e.clientX,
+          origCol: block.col,
+          minCol,
+          maxCol,
+          currentCol: block.col
+        };
+      }
+
+      function startFree2DDrag(e, block) {
+        block.el.classList.add('dragging');
+        if (block.el.setPointerCapture) {
+          try { block.el.setPointerCapture(e.pointerId); } catch (_) {}
+        }
+
+        dragState = {
+          mode: 'free2d',
+          block,
+          pointerId: e.pointerId,
+          startX: e.clientX,
+          startY: e.clientY,
+          origRow: block.row,
+          origCol: block.col,
+          validTarget: { row: block.row, col: block.col }
+        };
+        showMoveGhost(block.row, block.col, block.width);
+      }
+
+      function canPlaceBlockAt(block, row, col) {
+        if (row < 0 || row >= ROWS || col < 0 || col + block.width > COLS) return false;
+        const grid = buildOccupancyGrid(block.id);
+        for (let c = col; c < col + block.width; c++) {
+          if (grid[row][c] !== null) return false;
+        }
+        return true;
+      }
+
+      function showMoveGhost(row, col, width) {
+        moveGhostEl.style.display = 'block';
+        moveGhostEl.style.width = `${width * cellSize - BLOCK_GAP * 2}px`;
+        moveGhostEl.style.height = `${cellSize - BLOCK_GAP * 2}px`;
+        moveGhostEl.style.transform = `translate3d(${col * cellSize + BLOCK_GAP}px, ${row * cellSize + BLOCK_GAP}px, 0)`;
+      }
+
+      function hideMoveGhost() {
+        moveGhostEl.style.display = 'none';
+      }
+
+      function selectBlockForMove(block) {
+        if (moveModeState.selectedBlock && moveModeState.selectedBlock.el) {
+          moveModeState.selectedBlock.el.classList.remove('move-selected');
+        }
+        moveModeState.selectedBlock = block;
+        if (block && block.el) block.el.classList.add('move-selected');
+      }
+
+      function cancelMoveMode() {
+        if (moveModeState.selectedBlock && moveModeState.selectedBlock.el) {
+          moveModeState.selectedBlock.el.classList.remove('move-selected');
+        }
+        moveModeState.active = false;
+        moveModeState.selectedBlock = null;
+        hideMoveGhost();
+        updatePropUI();
+      }
+
+      window.addEventListener('pointermove', (e) => {
+        if (dragState && e.pointerId === dragState.pointerId) {
+          e.preventDefault();
+          const b = dragState.block;
+
+          if (dragState.mode === 'horizontal') {
+            const dx = e.clientX - dragState.startX;
+            const minPx = dragState.minCol * cellSize;
+            const maxPx = dragState.maxCol * cellSize;
+            const clampedPx = Math.max(minPx, Math.min(maxPx, dragState.origCol * cellSize + dx));
+            const y = b.row * cellSize + BLOCK_GAP;
+            b.el.style.transform = `translate3d(${clampedPx + BLOCK_GAP}px, ${y}px, 0)`;
+            dragState.currentCol = Math.round(clampedPx / cellSize);
+          } else if (dragState.mode === 'free2d') {
+            const dx = e.clientX - dragState.startX;
+            const dy = e.clientY - dragState.startY;
+            const clampedX = Math.max(0, Math.min((COLS - b.width) * cellSize, dragState.origCol * cellSize + dx));
+            const clampedY = Math.max(0, Math.min((ROWS - 1) * cellSize, dragState.origRow * cellSize + dy));
+            b.el.style.transform = `translate3d(${clampedX + BLOCK_GAP}px, ${clampedY + BLOCK_GAP}px, 0)`;
+
+            const targetCol = Math.round(clampedX / cellSize);
+            const targetRow = Math.round(clampedY / cellSize);
+            if (canPlaceBlockAt(b, targetRow, targetCol)) {
+              dragState.validTarget = { row: targetRow, col: targetCol };
+              showMoveGhost(targetRow, targetCol, b.width);
+            } else {
+              dragState.validTarget = null;
+              hideMoveGhost();
+            }
+          }
+          return;
+        }
+
+        if (propDragState && e.pointerId === propDragState.pointerId) {
+          e.preventDefault();
+          updatePropDragHover(e.clientX, e.clientY);
+        }
+      }, { passive: false });
+
+      async function handlePointerEnd(e) {
+        if (dragState && e.pointerId === dragState.pointerId) {
+          const state = dragState;
+          dragState = null;
+          const b = state.block;
+          b.el.classList.remove('dragging');
+
+          if (state.mode === 'horizontal') {
+            const snappedCol = Math.max(state.minCol, Math.min(state.maxCol, state.currentCol));
+            b.col = snappedCol;
+            positionBlockElement(b, false);
+            if (snappedCol === state.origCol) return;
+
+            sfx.slide();
+            await finishNormalTurn();
+          } else if (state.mode === 'free2d') {
+            hideMoveGhost();
+            const target = state.validTarget;
+            if (target && (target.row !== state.origRow || target.col !== state.origCol)) {
+              b.row = target.row;
+              b.col = target.col;
+              positionBlockElement(b, false);
+
+              propCounts.move = Math.max(0, propCounts.move - 1);
+              cancelMoveMode();
+              sfx.propUse();
+
+              isBusy = true;
+              await resolveBoardCascade();
+              await ensureBoardNotEmpty();
+              if (blocks.some(bl => bl.row === 0)) triggerGameOver();
+              isBusy = false;
+            } else {
+              positionBlockElement(b, false);
+            }
+          }
+          return;
+        }
+
+        if (propDragState && e.pointerId === propDragState.pointerId) {
+          const state = propDragState;
+          propDragState = null;
+          await finishPropDrag(state, e.clientX, e.clientY);
+        }
+      }
+
+      window.addEventListener('pointerup', handlePointerEnd);
+      window.addEventListener('pointercancel', handlePointerEnd);
+
+      async function finishNormalTurn() {
+        isBusy = true;
+        await resolveBoardCascade();
+
+        turnCount += 1;
+        updateTurnAndCountdown();
+        if (turnCount % 10 === 0) {
+          grantRandomProp();
+        }
+
+        if (!isGameOver) {
+          await spawnBottomRow(true);
+        }
+        isBusy = false;
+      }
+
+      /* =====================================================================
+         11. 4 菱形道具拖拽与实时预览
+         ===================================================================== */
+      function initPropSlots() {
+        for (const type of PROP_TYPES) {
+          document.getElementById(`icon-${type}`).innerHTML = PROP_SVGS[type];
+          const slot = document.getElementById(`slot-${type}`);
+          slot.addEventListener('pointerdown', (e) => onPropSlotPointerDown(e, type));
+        }
+
+        document.addEventListener('pointerdown', (e) => {
+          if (!moveModeState.active) return;
+          if (!e.target.closest('.block') && !e.target.closest('#slot-move')) {
+            cancelMoveMode();
+          }
+        });
+      }
+
+      function onPropSlotPointerDown(e, type) {
+        if (isBusy || isGameOver) return;
+        sfx.unlock();
+        if (propCounts[type] <= 0) return;
+
+        if (type === 'move' && moveModeState.active) {
+          e.preventDefault();
+          cancelMoveMode();
+          return;
+        }
+        if (moveModeState.active) cancelMoveMode();
+
+        e.preventDefault();
+        e.stopPropagation();
+
+        propDragGhostEl.innerHTML = PROP_SVGS[type];
+        propDragGhostEl.style.display = 'flex';
+        propDragGhostEl.style.left = `${e.clientX}px`;
+        propDragGhostEl.style.top = `${e.clientY}px`;
+
+        propDragState = {
+          type,
+          pointerId: e.pointerId,
+          startX: e.clientX,
+          startY: e.clientY
+        };
+      }
+
+      function getBoardTargetAtPoint(clientX, clientY) {
+        const rect = boardGrid.getBoundingClientRect();
+        if (clientX < rect.left || clientX > rect.right || clientY < rect.top || clientY > rect.bottom) {
+          return { row: null, col: null, block: null };
+        }
+        const col = Math.floor((clientX - rect.left) / cellSize);
+        const row = Math.floor((clientY - rect.top) / cellSize);
+        if (row < 0 || row >= ROWS || col < 0 || col >= COLS) {
+          return { row: null, col: null, block: null };
+        }
+        const block = blocks.find(b => b.row === row && col >= b.col && col < b.col + b.width) || null;
+        return { row, col, block };
+      }
+
+      function clearPropHighlights() {
+        for (const b of blocks) {
+          if (b.el) b.el.classList.remove('prop-highlight');
+        }
+        rowHighlightEl.style.display = 'none';
+        singleReticleEl.style.display = 'none';
+      }
+
+      function updatePropDragHover(clientX, clientY) {
+        propDragGhostEl.style.left = `${clientX}px`;
+        propDragGhostEl.style.top = `${clientY}px`;
+
+        clearPropHighlights();
+        const { row, block } = getBoardTargetAtPoint(clientX, clientY);
+
+        if (propDragState.type === 'color' && block) {
+          for (const b of blocks) {
+            if (b.colorIndex === block.colorIndex && b.el) b.el.classList.add('prop-highlight');
+          }
+        } else if (propDragState.type === 'row' && row !== null) {
+          if (blocks.some(b => b.row === row)) {
+            rowHighlightEl.style.display = 'block';
+            rowHighlightEl.style.top = `${row * cellSize}px`;
+          }
+        } else if (propDragState.type === 'single' && block) {
+          if (block.el) block.el.classList.add('prop-highlight');
+          singleReticleEl.style.display = 'block';
+          singleReticleEl.style.width = `${block.width * cellSize}px`;
+          singleReticleEl.style.height = `${cellSize}px`;
+          singleReticleEl.style.transform = `translate3d(${block.col * cellSize}px, ${block.row * cellSize}px, 0)`;
+        } else if (propDragState.type === 'move' && block) {
+          if (block.el) block.el.classList.add('prop-highlight');
+        }
+      }
+
+      async function finishPropDrag(state, clientX, clientY) {
+        propDragGhostEl.style.display = 'none';
+        clearPropHighlights();
+
+        const dist = Math.hypot(clientX - state.startX, clientY - state.startY);
+        const { row, block } = getBoardTargetAtPoint(clientX, clientY);
+
+        if (state.type === 'move') {
+          if (block) {
+            moveModeState.active = true;
+            selectBlockForMove(block);
+            updatePropUI();
+          } else if (dist < 14) {
+            moveModeState.active = true;
+            updatePropUI();
+          }
+          return;
+        }
+
+        if (state.type === 'color' && block) {
+          const targets = blocks.filter(b => b.colorIndex === block.colorIndex);
+          if (targets.length === 0) return;
+          propCounts.color = Math.max(0, propCounts.color - 1);
+          updatePropUI();
+          sfx.propUse();
+          isBusy = true;
+          await eliminateBlocks(targets, 0, 1, block.row);
+          await resolveBoardCascade();
+          await ensureBoardNotEmpty();
+          isBusy = false;
+          return;
+        }
+
+        if (state.type === 'row' && row !== null) {
+          const targets = blocks.filter(b => b.row === row);
+          if (targets.length === 0) return;
+          propCounts.row = Math.max(0, propCounts.row - 1);
+          updatePropUI();
+          sfx.propUse();
+          isBusy = true;
+          await eliminateBlocks(targets, 1, 1, row);
+          await resolveBoardCascade();
+          await ensureBoardNotEmpty();
+          isBusy = false;
+          return;
+        }
+
+        if (state.type === 'single' && block) {
+          propCounts.single = Math.max(0, propCounts.single - 1);
+          updatePropUI();
+          sfx.propUse();
+          isBusy = true;
+          await eliminateBlocks([block], 0, 1, block.row);
+          await resolveBoardCascade();
+          await ensureBoardNotEmpty();
+          isBusy = false;
+        }
+      }
+
+      /* =====================================================================
+         12. 初始化与控制按钮绑定
+         ===================================================================== */
+      function triggerGameOver() {
+        isGameOver = true;
+        cancelMoveMode();
+        finalRankEl.textContent = currentRank;
+        finalScoreEl.textContent = String(score);
+        finalLinesEl.textContent = String(linesCleared);
+        finalTurnsEl.textContent = String(turnCount);
+        gameOverModal.classList.add('show');
+      }
+
+      async function startNewGame() {
+        isBusy = true;
+        isGameOver = false;
+        score = 0;
+        linesCleared = 0;
+        turnCount = 0;
+        currentRank = 'C';
+        nextBlockId = 1;
+        blocks = [];
+        blocksLayer.innerHTML = '';
+        fxLayer.innerHTML = '';
+        scoreValueEl.textContent = '0';
+        rankDisplayEl.textContent = 'C';
+        linesValueEl.textContent = '0';
+        updateTurnAndCountdown();
+        gameOverModal.classList.remove('show');
+        cancelMoveMode();
+
+        for (const t of PROP_TYPES) propCounts[t] = 0;
+        updatePropUI();
+
+        // 开局仅在最底两行（row 7、8）生成随机方块与空隙
+        const row8Spec = generateRandomRowSpec(0.2, true);
+        const row7Spec = generateRandomRowSpec(0.18, false);
+
+        for (const spec of row8Spec) {
+          const b = { id: nextBlockId++, row: 8, col: spec.col, width: spec.width, colorIndex: spec.colorIndex, prop: spec.prop, el: null };
+          blocks.push(b);
+          createBlockElement(b);
+        }
+        for (const spec of row7Spec) {
+          const b = { id: nextBlockId++, row: 7, col: spec.col, width: spec.width, colorIndex: spec.colorIndex, prop: spec.prop, el: null };
+          blocks.push(b);
+          createBlockElement(b);
+        }
+
+        nextRowSpec = generateRandomRowSpec(0.14, false);
+        renderPreviewBar();
+
+        await applyGravity(false);
+        isBusy = false;
+      }
+
+      soundBtn.addEventListener('click', () => {
+        sfx.enabled = !sfx.enabled;
+        soundIconOn.style.display = sfx.enabled ? 'block' : 'none';
+        soundIconOff.style.display = sfx.enabled ? 'none' : 'block';
+        if (sfx.enabled) sfx.unlock();
+      });
+
+      helpBtn.addEventListener('click', () => helpModal.classList.add('show'));
+      closeHelpBtn.addEventListener('click', () => helpModal.classList.remove('show'));
+      helpModal.addEventListener('click', (e) => {
+        if (e.target === helpModal) helpModal.classList.remove('show');
+      });
+
+      topRestartBtn.addEventListener('click', () => { sfx.unlock(); startNewGame(); });
+      restartBtn.addEventListener('click', () => { sfx.unlock(); startNewGame(); });
+      window.addEventListener('resize', computeLayout);
+
+      window.onload = () => {
+        initPropSlots();
+        computeLayout();
+        startNewGame();
+      };
+    })();
+  </script>
+</body>
